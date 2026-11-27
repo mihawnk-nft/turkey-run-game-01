@@ -9,11 +9,35 @@
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   /* Read aloud, never shown: the status line screen readers announce. */
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Touch controls: hidden unless the device has a touchscreen (body.touch, set in
+     main.js). Desktop screenshots (?shot= poses) never show them. */
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  #touch button {
+    position: fixed; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; border: 2px solid rgba(255,255,255,.55);
+    border-radius: 14px; background: rgba(20,12,6,.45); color: #fff;
+    font: 700 15px/1 system-ui, sans-serif; letter-spacing: .04em;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  #touch button:active { background: rgba(255,255,255,.35); }
+  #btn-jump { right: 14px; bottom: 14px; width: 84px; height: 84px; border-radius: 50%; font-size: 17px; }
+  #btn-sprint { right: 110px; bottom: 14px; width: 68px; height: 68px; }
+  #btn-slide { left: 14px; bottom: 14px; width: 68px; height: 68px; }
+  #btn-brake { left: 94px; bottom: 14px; width: 60px; height: 60px; }
+  #btn-pause { right: 14px; top: 64px; width: 46px; height: 46px; font-size: 16px; }
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Gobble Dash: a turkey escapes the farmer. Jump with Space, slide with Down, sprint with Right, hide in haystacks."></canvas>
 <p id="status" role="status" aria-live="polite"></p>
+<div id="touch" aria-hidden="true">
+  <button type="button" id="btn-brake" aria-label="Ease off">&#9664; REM</button>
+  <button type="button" id="btn-slide" aria-label="Slide or hide">SLIDE</button>
+  <button type="button" id="btn-sprint" aria-label="Sprint">SPRINT &#9654;</button>
+  <button type="button" id="btn-jump" aria-label="Jump">JUMP &#9650;</button>
+  <button type="button" id="btn-pause" aria-label="Pause">&#10074;&#10074;</button>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

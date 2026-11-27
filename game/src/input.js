@@ -13,6 +13,11 @@ export function createInput(canvas) {
   let jumpQueued = false;
   let hideQueued = false;
   let pointerDown = false;
+  // Touch buttons (see wireTouch in main.js) drive the same state as the keys:
+  // a held button is exactly a held key, never a second input path.
+  let slideHeld = false;
+  let sprintHeld = false;
+  let brakeHeld = false;
 
   function codeOf(event) {
     return event.code;
@@ -55,6 +60,9 @@ export function createInput(canvas) {
   function onBlur() {
     keys.clear();
     pointerDown = false;
+    slideHeld = false;
+    sprintHeld = false;
+    brakeHeld = false;
   }
 
   window.addEventListener('keydown', onKeyDown);
@@ -84,13 +92,40 @@ export function createInput(canvas) {
     },
     /** -1 to ease off, 0 to run, 1 to sprint: ←/→, A/D, or holding the pointer. */
     move() {
-      const left = keys.has('ArrowLeft') || keys.has('KeyA') ? -1 : 0;
-      const right = keys.has('ArrowRight') || keys.has('KeyD') || pointerDown ? 1 : 0;
+      const left = keys.has('ArrowLeft') || keys.has('KeyA') || brakeHeld ? -1 : 0;
+      const right = keys.has('ArrowRight') || keys.has('KeyD') || pointerDown || sprintHeld ? 1 : 0;
       return left + right;
     },
     /** Held down: slide low (and, over a haystack, hide). */
     sliding() {
-      return keys.has('ArrowDown') || keys.has('KeyS');
+      return keys.has('ArrowDown') || keys.has('KeyS') || slideHeld;
+    },
+    /** Touch buttons: same actions as the keys they stand for. */
+    touchJump() {
+      queued |= ACTION_CONFIRM;
+      jumpQueued = true;
+    },
+    touchSlideDown() {
+      hideQueued = true;
+      slideHeld = true;
+    },
+    touchSlideUp() {
+      slideHeld = false;
+    },
+    touchSprintDown() {
+      sprintHeld = true;
+    },
+    touchSprintUp() {
+      sprintHeld = false;
+    },
+    touchBrakeDown() {
+      brakeHeld = true;
+    },
+    touchBrakeUp() {
+      brakeHeld = false;
+    },
+    touchPause() {
+      queued |= ACTION_PAUSE;
     },
   };
 }

@@ -58,6 +58,7 @@ function runShot(name) {
 
 function runGame() {
   const input = createInput(canvas);
+  wireTouch(input);
   let screen = SCREEN_TITLE;
   let best = readBest();
   let accumulator = 0;
@@ -159,6 +160,55 @@ function runGame() {
 
   announce('Gobble Dash. Press Space or click to run for your life.');
   requestAnimationFrame(frame);
+}
+
+/** On-screen buttons for touch devices: they drive the same input state as the keys
+ * (jump, slide hold, sprint hold, brake hold, pause). Shown only where the device
+ * has a touchscreen; desktop play and ?shot= screenshots never see them. */
+function wireTouch(input) {
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  if (!isTouch) return;
+  document.body.classList.add('touch');
+  const byId = (id) => document.getElementById(id);
+  const releases = [];
+  // A hold button: press to hold, release on up/cancel/leave. A release anywhere
+  // (window pointerup) also lets go, so a finger lifted off the button cannot stick.
+  function hold(id, down, up) {
+    const el = byId(id);
+    if (!el) return;
+    releases.push(up);
+    el.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      down();
+    });
+    el.addEventListener('pointerup', (event) => {
+      event.preventDefault();
+      up();
+    });
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+  function tap(id, action) {
+    const el = byId(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      action();
+    });
+    el.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+  tap('btn-jump', () => input.touchJump());
+  tap('btn-pause', () => input.touchPause());
+  hold('btn-slide', () => input.touchSlideDown(), () => input.touchSlideUp());
+  hold('btn-sprint', () => input.touchSprintDown(), () => input.touchSprintUp());
+  hold('btn-brake', () => input.touchBrakeDown(), () => input.touchBrakeUp());
+  window.addEventListener('pointerup', () => {
+    for (const release of releases) release();
+  });
+  window.addEventListener('pointercancel', () => {
+    for (const release of releases) release();
+  });
 }
 
 if (shot) runShot(shot);

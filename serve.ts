@@ -33,8 +33,10 @@ createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  // The 200 header goes out before the stream can fail (e.g. /favicon.ico):
+  // a second writeHead then throws and kills the server, so guard it.
   createReadStream(file).on('error', () => {
-    response.writeHead(404);
+    if (!response.headersSent) response.writeHead(404);
     response.end('Not found');
   }).pipe(response);
 }).listen(port, () => {

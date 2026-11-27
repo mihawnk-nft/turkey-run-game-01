@@ -88,7 +88,7 @@ function nearestCorn(state) {
  */
 export function autopilot(state, lookahead, careless = false) {
   const player = state.player;
-  const input = { jump: false, slide: false, move: 0, hide: false };
+  const input = { jump: false, slide: false, move: 0, hide: false, use: false };
   if (player.hidden || state.over) return input;
 
   // Hide when the farmer is breathing down the turkey's neck and a haystack is at hand.
@@ -205,6 +205,9 @@ export function stageShot(name, world) {
     world.state.stageIndex = 2;
     world.state.farmerGap = 150;
     world.state.spawnTimer = 0.4;
+    // The score jumps to ~1000 in one go: point the next box at the threshold
+    // above it, or a box would spawn on every step until it caught up.
+    world.state.nextBoxScore = (Math.floor(1000 / 150) + 1) * 150;
     runSteps(world, PLAY_SECONDS, LOOKAHEAD_PLAY);
     // The cover must show the turkey running, not hiding: if the pilot ducked into
     // a haystack, pull it out and let it run a second in the open.

@@ -3,10 +3,14 @@
 // screenshot stager both drive this same world, so a staged scene is a real game.
 
 import {
+  BOX_EVERY_SCORE,
+  DIFFICULTY,
   ESCAPE_DISTANCE,
   FARMER,
   FIELD,
   HIDE,
+  ITEMS,
+  ITEM_ORDER,
   JET,
   KNIFE_THROW,
   LIVES,
@@ -27,6 +31,9 @@ export const EVENT_CAUGHT = 4;
 export const EVENT_ESCAPED = 8;
 export const EVENT_HIDE = 16;
 export const EVENT_STAGE = 32;
+export const EVENT_BOX = 64;
+export const EVENT_USE = 128;
+export const EVENT_TRAP = 256;
 export const EVENT_OVER = EVENT_CAUGHT | EVENT_ESCAPED;
 
 export const KIND_FENCE = 'fence';
@@ -40,17 +47,29 @@ export const KIND_HAYSTACK = 'haystack';
 export const KIND_CORN = 'corn';
 export const KIND_PIE = 'pie';
 export const KIND_FEATHER = 'feather';
+export const KIND_BOX = 'box';
 
 function overlaps(ax, ay, aw, ah, bx, by, bw, bh) {
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
-export function createWorld(random) {
+export function createWorld(random, difficulty = 'medium') {
   const seed = random.seed;
   let rng = random;
+  let difficultyKey = DIFFICULTY[difficulty] ? difficulty : 'medium';
+  let diff = DIFFICULTY[difficultyKey];
+
+  /** Switch difficulty (title screen only): the next reset plays on the new mode. */
+  function setDifficulty(next) {
+    if (!DIFFICULTY[next]) return;
+    difficultyKey = next;
+    diff = DIFFICULTY[next];
+    state.difficulty = next;
+  }
 
   function freshState() {
     return {
+      difficulty: difficultyKey,
       distancePx: 0,
       distanceM: 0,
       pickupPoints: 0,
@@ -61,6 +80,12 @@ export function createWorld(random) {
       elapsed: 0,
       speed: RUN.baseSpeed,
       slowTimer: 0,
+      heldItem: null,
+      nextBoxScore: BOX_EVERY_SCORE,
+      turboTimer: 0,
+      jetTimer: 0,
+      shieldTimer: 0,
+      farmerSlowTimer: 0,
       player: {
         y: FIELD.groundY - TURKEY.height,
         vy: 0,
@@ -73,13 +98,14 @@ export function createWorld(random) {
         runPhase: 0,
       },
       farmerGap: FARMER.startGap,
-      knifeTimer: KNIFE_THROW.every,
+      knifeTimer: KNIFE_THROW.every * diff.knifeEvery,
       spawnTimer: 1.2,
       dustTimer: 0,
       over: null,
       obstacles: [],
       pickups: [],
       particles: [],
+      traps: [],
     };
   }
 
@@ -89,6 +115,7 @@ export function createWorld(random) {
     state.pickups.push({ active: false });
     state.particles.push({ active: false });
   }
+  for (let index = 0; index < 8; index += 1) state.traps.push({ active: false });
 
   function reset() {
     rng = createRandom(seed);
@@ -98,6 +125,7 @@ export function createWorld(random) {
       state.pickups.push({ active: false });
       state.particles.push({ active: false });
     }
+    for (let index = 0; index < 8; index += 1) state.traps.push({ active: false });
   }
 
   function spawnParticle(x, y, vx, vy, life, color, size) {
@@ -167,6 +195,51 @@ export function createWorld(random) {
     return null;
   }
 
+  /** One weighted gacha roll over the six items (common 60 / rare 30 / epic 10). */
+  function rollItem() {
+    const roll = rng.next() * 100;
+    let acc = 0;
+    for (const id of ITEM_ORDER) {
+      acc += ITEMS[id].weight;
+      if (roll < acc) return id;
+    }
+    return 'oil';
+  }
+
+  /** Drop a trap on the ground behind the turkey; the farmer runs into it. */
+  function spawnTrap(kind) {
+    for (let index = 0; index < state.traps.length; index += 1) {
+      const trap = state.traps[index];
+      if (trap.active) continue;
+      trap.active = true;
+      trap.kind = kind;
+      trap.x = TURKEY.x - 100;
+      trap.y = FIELD.groundY;
+      return trap;
+    }
+    return null;
+  }
+
+  /** Spend the held item. Traps drop behind; turbo/shield/jet start their timers. */
+  function applyItem(id) {
+    const item = ITEMS[id];
+    if (!item) return;
+    if (item.kind === 'trap') {
+      spawnTrap(id);
+    } else if (item.kind === 'boost') {
+      state.turboTimer = item.seconds;
+    } else if (item.kind === 'shield') {
+      // Full 3 s hazard-proof (reuses the invulnerable gate every hurt path
+      // already checks). It does not stop the farmer catching the turkey.
+      state.shieldTimer = item.seconds;
+      state.player.invulnerable = Math.max(state.player.invulnerable, item.seconds);
+    } else if (item.kind === 'jet') {
+      state.jetTimer = item.seconds;
+      state.player.invulnerable = Math.max(state.player.invulnerable, item.seconds);
+      state.player.vy = 0;
+    }
+  }
+
   function obstacleKindsForStage(stage) {
     if (stage === 0) return [KIND_FENCE, KIND_FENCE, KIND_HAYBALE, KIND_PUDDLE, KIND_HAYSTACK];
     if (stage === 1) return [KIND_FENCE, KIND_HAYBALE, KIND_PUDDLE, KIND_PUMPKIN, KIND_HAYSTACK, KIND_PUMPKIN];
@@ -219,7 +292,7 @@ export function createWorld(random) {
     if (player.invulnerable > 0 || player.hidden || state.over) return events;
     state.lives -= 1;
     player.invulnerable = TURKEY.invulnerable;
-    state.farmerGap = Math.max(0, state.farmerGap - FARMER.hitGapLoss);
+    state.farmerGap = Math.max(0, state.farmerGap - FARMER.hitGapLoss * diff.hitLoss);
     burst(TURKEY.x + TURKEY.width / 2, player.y + 20, '#f2c94c', 10, 260);
     burst(TURKEY.x + TURKEY.width / 2, player.y + 20, '#ffffff', 6, 180);
     let next = events | EVENT_HIT;
@@ -283,7 +356,7 @@ export function createWorld(random) {
           && overlaps(box.x, box.y, box.width, box.height, obstacle.x + 4, obstacle.y, obstacle.width - 8, obstacle.height)) {
           obstacle.slowed = true;
           state.slowTimer = 0.5;
-          state.farmerGap = Math.max(0, state.farmerGap - FARMER.puddleGapLoss);
+          state.farmerGap = Math.max(0, state.farmerGap - FARMER.puddleGapLoss * diff.hitLoss);
         }
         continue;
       }
@@ -325,9 +398,42 @@ export function createWorld(random) {
       if (player.hidden || state.over) continue;
       if (overlaps(box.x, box.y, box.width, box.height, pickup.x, pickup.y, pickup.size, pickup.size)) {
         pickup.active = false;
+        if (pickup.kind === KIND_BOX) {
+          // A mystery box rolls one item into the single slot (replacing what's held).
+          state.heldItem = rollItem();
+          burst(pickup.x + pickup.size / 2, pickup.y + pickup.size / 2, '#ffd94d', 10, 220);
+          burst(pickup.x + pickup.size / 2, pickup.y + pickup.size / 2, '#ff9d2e', 6, 160);
+          events |= EVENT_BOX;
+          continue;
+        }
         state.pickupPoints += PICKUP[pickup.kind].points;
         burst(pickup.x + pickup.size / 2, pickup.y + pickup.size / 2, '#ffd94d', 6, 150);
         events |= EVENT_PICKUP;
+      }
+    }
+    return events;
+  }
+
+  /** Traps scroll with the world; the farmer steps on one when it reaches him. */
+  function stepTraps(dt) {
+    let events = 0;
+    if (state.over) return events;
+    const farmerX = TURKEY.x - state.farmerGap - 40;
+    for (let index = 0; index < state.traps.length; index += 1) {
+      const trap = state.traps[index];
+      if (!trap.active) continue;
+      trap.x -= state.speed * dt;
+      if (trap.x < -100) {
+        trap.active = false;
+        continue;
+      }
+      if (trap.x <= farmerX + 30) {
+        const item = ITEMS[trap.kind];
+        trap.active = false;
+        state.farmerGap = Math.min(FARMER.maxGap, state.farmerGap + item.gapBoost);
+        state.farmerSlowTimer = Math.max(state.farmerSlowTimer, item.slowSeconds);
+        burst(trap.x + 20, FIELD.groundY - 10, '#ffd94d', 10, 240);
+        events |= EVENT_TRAP;
       }
     }
     return events;
@@ -348,7 +454,7 @@ export function createWorld(random) {
     }
   }
 
-  /** Advance the world one fixed step. `input` is { jump, slide, move, hide } or null in attract mode. */
+  /** Advance the world one fixed step. `input` is { jump, slide, move, hide, use } or null in attract mode. */
   function step(dt, input, attract) {
     if (state.over) return 0;
     let events = 0;
@@ -363,7 +469,14 @@ export function createWorld(random) {
       return 0;
     }
 
+    // Effect timers tick down.
+    if (state.turboTimer > 0) state.turboTimer -= dt;
+    if (state.jetTimer > 0) state.jetTimer -= dt;
+    if (state.shieldTimer > 0) state.shieldTimer -= dt;
+    if (state.farmerSlowTimer > 0) state.farmerSlowTimer -= dt;
+
     // Speed: sprint, ease, or a steady run; mud slows the turkey briefly.
+    // Jet Ayam flies at sprint speed; Sprint Turbo doubles whatever the run is.
     let speed = RUN.baseSpeed;
     if (input && input.move > 0) speed = RUN.sprintSpeed;
     else if (input && input.move < 0) speed = RUN.easeSpeed;
@@ -371,7 +484,16 @@ export function createWorld(random) {
       state.slowTimer -= dt;
       speed *= 0.55;
     }
+    if (state.jetTimer > 0) speed = RUN.sprintSpeed;
+    else if (state.turboTimer > 0) speed *= ITEMS.turbo.speed;
     state.speed = speed;
+
+    // Use the held item (E / Pakai button): one slot, spent on use.
+    if (input && input.use && state.heldItem) {
+      applyItem(state.heldItem);
+      state.heldItem = null;
+      events |= EVENT_USE;
+    }
 
     // Hiding: the world holds still while the farmer loses the trail.
     if (player.hidden) {
@@ -403,13 +525,20 @@ export function createWorld(random) {
 
     // Vertical motion: jump, fall, land. A jump cancels a slide, so a turkey sliding
     // over mud can still leap a hazard that follows right behind the puddle.
+    // Jet Ayam: the turkey flies at a steady height instead, trailing flame.
     player.sliding = Boolean(input && input.slide && player.onGround);
-    if (input && input.jump && player.onGround) {
+    if (state.jetTimer > 0) {
+      player.y = FIELD.groundY - 250;
+      player.vy = 0;
+      player.onGround = false;
+      player.sliding = false;
+      spawnParticle(TURKEY.x - 6, player.y + 44, -140 - rng.next() * 80, 30 + rng.next() * 60, 0.35, rng.next() < 0.5 ? '#ff9d2e' : '#ffe066', 5 + rng.next() * 4);
+    } else if (input && input.jump && player.onGround) {
       player.vy = -TURKEY.jumpVelocity;
       player.onGround = false;
       player.sliding = false;
     }
-    if (!player.onGround) {
+    if (state.jetTimer <= 0 && !player.onGround) {
       player.vy += TURKEY.gravity * dt;
       player.y += player.vy * dt;
       const groundTop = FIELD.groundY - (player.sliding ? TURKEY.slideHeight : TURKEY.height);
@@ -418,7 +547,8 @@ export function createWorld(random) {
         player.vy = 0;
         player.onGround = true;
       }
-    } else {
+    } else if (state.jetTimer <= 0) {
+      // Flying keeps its own height: neither gravity nor the ground snap applies.
       const height = player.sliding ? TURKEY.slideHeight : TURKEY.height;
       player.y = FIELD.groundY - height;
     }
@@ -426,20 +556,28 @@ export function createWorld(random) {
     player.runPhase += dt * (speed / 40);
 
     // The farmer: clean running opens the gap, stumbles close it. A gap that already
-    // hit zero means he caught the turkey, before any recovery is counted.
-    if (state.farmerGap <= 0) {
+    // hit zero means he caught the turkey, before any recovery is counted — unless
+    // the turkey is flying on Jet Ayam, out of his reach entirely.
+    if (state.farmerGap <= 0 && state.jetTimer <= 0) {
       state.over = 'caught';
       return events | EVENT_CAUGHT;
     }
-    let recover = FARMER.recoverPerSecond;
-    if (input && input.move > 0) recover = FARMER.sprintRecoverPerSecond;
+    let recover = FARMER.recoverPerSecond * diff.gapRecover;
+    if (input && input.move > 0) recover = FARMER.sprintRecoverPerSecond * diff.gapRecover;
     else if (input && input.move < 0) recover = 4;
+    if (state.farmerSlowTimer > 0) recover = 0;
+    if (state.jetTimer > 0) recover = FARMER.sprintRecoverPerSecond * diff.gapRecover;
     state.farmerGap = Math.min(FARMER.maxGap, state.farmerGap + recover * dt);
 
     // Forward motion, score, and the stage the turkey is running through.
     state.distancePx += speed * dt;
     state.distanceM = state.distancePx / PX_PER_METRE;
     state.score = Math.floor(state.distanceM) + state.pickupPoints;
+    // A mystery box rolls onto the road at every 150-score threshold.
+    if (state.score >= state.nextBoxScore) {
+      spawnPickup(KIND_BOX, FIELD.width + 60, FIELD.groundY - 42);
+      state.nextBoxScore += BOX_EVERY_SCORE;
+    }
     const stageIndex = STAGES.findIndex((stage) => state.distanceM < stage.to);
     const nextStage = stageIndex === -1 ? STAGES.length - 1 : stageIndex;
     if (nextStage !== state.stageIndex) {
@@ -458,7 +596,7 @@ export function createWorld(random) {
     if (state.spawnTimer <= 0) {
       spawnPattern();
       const tuning = SPAWN[state.stageIndex];
-      state.spawnTimer = tuning.interval * (0.75 + rng.next() * 0.5);
+      state.spawnTimer = tuning.interval * diff.spawnInterval * (0.75 + rng.next() * 0.5);
     }
     state.knifeTimer -= dt;
     if (state.knifeTimer <= 0) {
@@ -475,7 +613,7 @@ export function createWorld(random) {
       }
       if (clear) {
         throwKnife();
-        state.knifeTimer = SPAWN[state.stageIndex].knivesEvery;
+        state.knifeTimer = SPAWN[state.stageIndex].knivesEvery * diff.knifeEvery;
       } else {
         state.knifeTimer = 0.8;
       }
@@ -488,6 +626,7 @@ export function createWorld(random) {
 
     events |= stepPickups(dt);
     events = stepObstacles(dt, events);
+    events |= stepTraps(dt);
     stepParticles(dt);
     return events;
   }
@@ -500,5 +639,6 @@ export function createWorld(random) {
     },
     step,
     reset,
+    setDifficulty,
   };
 }

@@ -3,8 +3,9 @@
 // fanned tail, the farmer with his pitchfork, the farmyard, the barn and the kitchen, canvas
 // text for the HUD and the panels.
 
-import { ESCAPE_DISTANCE, FIELD, FONT, LIVES, PALETTE, STAGES, TURKEY, FARMER } from './config.js';
+import { DIFFICULTY, ESCAPE_DISTANCE, FIELD, FONT, ITEMS, LIVES, PALETTE, STAGES, TURKEY, FARMER } from './config.js';
 import {
+  KIND_BOX,
   KIND_CORN,
   KIND_FENCE,
   KIND_FEATHER,
@@ -561,6 +562,46 @@ export function createRenderer(canvas) {
       context.beginPath();
       context.ellipse(cx, cy - 4, 8, 14, 0.4, 0, Math.PI * 2);
       context.fill();
+    } else if (pickup.kind === KIND_BOX) {
+      // A mystery box: a gift box with a ribbon and a "?" — it sparkles as it bobs.
+      const glow = 0.6 + 0.4 * Math.sin(pickup.phase * 2);
+      context.fillStyle = `rgba(255, 217, 77, ${0.25 + glow * 0.25})`;
+      context.beginPath();
+      context.ellipse(cx, cy, 26, 26, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#c0392b';
+      context.fillRect(cx - 16, cy - 12, 32, 26);
+      context.fillStyle = '#8e2a20';
+      context.fillRect(cx - 18, cy - 17, 36, 7);
+      context.fillStyle = '#ffd94d';
+      context.fillRect(cx - 3, cy - 17, 6, 31);
+      context.fillRect(cx - 16, cy - 1, 32, 5);
+      textPlain('?', cx, cy - 8, 20, '#fff6e8', 'center');
+    }
+  }
+
+  /** Traps waiting on the ground behind the turkey. */
+  function drawTrap(trap) {
+    const cx = trap.x + 20;
+    const gy = FIELD.groundY;
+    if (trap.kind === 'oil') {
+      ellipse(cx, gy - 4, 34, 8, '#2e2e38');
+      ellipse(cx - 10, gy - 6, 14, 4, '#55555f');
+      ellipse(cx + 12, gy - 5, 8, 3, '#7a7a8a');
+    } else if (trap.kind === 'banana') {
+      context.strokeStyle = '#f2c94c';
+      context.lineWidth = 5;
+      for (let petal = -1; petal <= 1; petal += 1) {
+        context.beginPath();
+        context.moveTo(cx, gy - 4);
+        context.quadraticCurveTo(cx + petal * 16, gy - 22, cx + petal * 26, gy - 8);
+        context.stroke();
+      }
+      ellipse(cx, gy - 4, 6, 5, '#e8b64c');
+    } else if (trap.kind === 'mud') {
+      ellipse(cx, gy - 3, 36, 9, '#5d3a1e');
+      ellipse(cx - 8, gy - 5, 12, 5, '#7a4a26');
+      ellipse(cx + 12, gy - 4, 8, 4, '#8a5a30');
     }
   }
 
@@ -618,10 +659,43 @@ export function createRenderer(canvas) {
       else if (obstacle.kind === KIND_HAYSTACK) drawHaystack(obstacle, state);
     }
 
+    for (let index = 0; index < state.traps.length; index += 1) {
+      const trap = state.traps[index];
+      if (trap.active) drawTrap(trap);
+    }
+
     drawFarmer(state);
     const player = state.player;
     if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
       drawTurkey(player, state);
+    }
+    // Jet Ayam: a flame cone under the flying turkey. Perisai Jagung: a gold bubble.
+    if (state.jetTimer > 0) {
+      const cx = TURKEY.x + TURKEY.width / 2;
+      const flicker = 1 + 0.15 * Math.sin(state.elapsed * 30);
+      context.fillStyle = PALETTE.flame;
+      context.beginPath();
+      context.moveTo(cx - 16, player.y + TURKEY.height - 6);
+      context.quadraticCurveTo(cx - 20, player.y + TURKEY.height + 26 * flicker, cx, player.y + TURKEY.height + 44 * flicker);
+      context.quadraticCurveTo(cx + 20, player.y + TURKEY.height + 26 * flicker, cx + 16, player.y + TURKEY.height - 6);
+      context.closePath();
+      context.fill();
+      context.fillStyle = PALETTE.flameCore;
+      context.beginPath();
+      context.moveTo(cx - 8, player.y + TURKEY.height - 6);
+      context.quadraticCurveTo(cx - 10, player.y + TURKEY.height + 16 * flicker, cx, player.y + TURKEY.height + 28 * flicker);
+      context.quadraticCurveTo(cx + 10, player.y + TURKEY.height + 16 * flicker, cx + 8, player.y + TURKEY.height - 6);
+      context.closePath();
+      context.fill();
+    }
+    if (state.shieldTimer > 0) {
+      const cx = TURKEY.x + TURKEY.width / 2;
+      const cy = player.y + TURKEY.height / 2;
+      context.strokeStyle = 'rgba(255, 217, 77, 0.9)';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.ellipse(cx, cy, 52, 48, 0, 0, Math.PI * 2);
+      context.stroke();
     }
     drawParticles(state);
   }
@@ -659,6 +733,26 @@ export function createRenderer(canvas) {
       const blink = Math.floor(state.elapsed * 4) % 2 === 0;
       if (blink) text("HE'S RIGHT BEHIND YOU!", barX + barWidth + 14, barY - 4, 20, PALETTE.danger, 'left');
     }
+    // Held mystery-box item, under the score — or how far the next box is.
+    if (state.heldItem) {
+      const item = ITEMS[state.heldItem];
+      const chipY = 56;
+      context.fillStyle = 'rgba(20,12,6,0.6)';
+      context.fillRect(24, chipY, 250, 34);
+      context.strokeStyle = item.rarity === 'epic' ? '#ffd94d' : item.rarity === 'rare' ? '#7ed957' : PALETTE.text;
+      context.lineWidth = 2;
+      context.strokeRect(24, chipY, 250, 34);
+      textPlain(`${item.name}  [E] pakai`, 34, chipY + 9, 18, PALETTE.text, 'left');
+    } else {
+      const toBox = Math.max(0, state.nextBoxScore - state.score);
+      textPlain(`Mystery box: ${toBox} poin lagi`, 24, 62, 17, PALETTE.muted, 'left');
+    }
+    // Active effect timers, under the item chip.
+    const timers = [];
+    if (state.jetTimer > 0) timers.push(`JET ${state.jetTimer.toFixed(1)}s`);
+    if (state.turboTimer > 0) timers.push(`TURBO ${state.turboTimer.toFixed(1)}s`);
+    if (state.shieldTimer > 0) timers.push(`PERISAI ${state.shieldTimer.toFixed(1)}s`);
+    if (timers.length > 0) textPlain(timers.join('   '), 24, 98, 17, '#ffd94d', 'left');
     if (state.stageBanner > 0) {
       context.globalAlpha = Math.min(1, state.stageBanner);
       text(STAGES[state.stageIndex].name, FIELD.width / 2, 300, 54, PALETTE.text, 'center');
@@ -693,12 +787,15 @@ export function createRenderer(canvas) {
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     drawField(state);
     if (screen === SCREEN_TITLE) {
+      const mode = DIFFICULTY[state.difficulty]?.label ?? 'Medium';
       const lines = [
         'Thanksgiving is coming — and you are the dinner.',
         'Outrun the farmer from the farmyard to the kitchen,',
         'dodge fences, knives and the oven, and reach the forest.',
         'Jump: Space / ↑ / click    Slide: ↓    Sprint: →    Ease off: ←',
         'Hide in a haystack with ↓ to lose the farmer.  M: sound.',
+        `Mode: ${mode} — ganti di tombol bawah (1/2/3 juga bisa).`,
+        'Mystery box tiap 150 poin — tekan E untuk pakai itemnya.',
         bestLabel(best),
       ];
       drawPanel('GOBBLE DASH', lines, 'Press Space or click to run for your life');

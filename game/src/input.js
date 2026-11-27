@@ -6,12 +6,14 @@ export const ACTION_PAUSE = 2;
 export const ACTION_MUTE = 4;
 export const ACTION_JUMP = 8;
 export const ACTION_HIDE = 16;
+export const ACTION_USE = 32;
 
 export function createInput(canvas) {
   const keys = new Set();
   let queued = 0;
   let jumpQueued = false;
   let hideQueued = false;
+  let useQueued = false;
   let pointerDown = false;
   // Touch buttons (see wireTouch in main.js) drive the same state as the keys:
   // a held button is exactly a held key, never a second input path.
@@ -40,6 +42,8 @@ export function createInput(canvas) {
       queued |= ACTION_PAUSE;
     } else if (code === 'KeyM') {
       queued |= ACTION_MUTE;
+    } else if (code === 'KeyE' || code === 'KeyX') {
+      useQueued = true;
     }
   }
 
@@ -60,6 +64,7 @@ export function createInput(canvas) {
   function onBlur() {
     keys.clear();
     pointerDown = false;
+    useQueued = false;
     slideHeld = false;
     sprintHeld = false;
     brakeHeld = false;
@@ -88,6 +93,12 @@ export function createInput(canvas) {
     takeHide() {
       const pressed = hideQueued;
       hideQueued = false;
+      return pressed;
+    },
+    /** True once when use-item (E / X / Pakai button) was pressed since the last read. */
+    takeUse() {
+      const pressed = useQueued;
+      useQueued = false;
       return pressed;
     },
     /** -1 to ease off, 0 to run, 1 to sprint: ←/→, A/D, or holding the pointer. */
@@ -126,6 +137,9 @@ export function createInput(canvas) {
     },
     touchPause() {
       queued |= ACTION_PAUSE;
+    },
+    touchUse() {
+      useQueued = true;
     },
   };
 }

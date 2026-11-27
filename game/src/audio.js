@@ -88,6 +88,28 @@ export function createAudio() {
       tone(880, 880, 0.08, 'triangle', 0.3);
       tone(1318, 1318, 0.12, 'triangle', 0.3, 0.07);
     },
+    /** Mystery box: a bright little arpeggio, higher than a plain pickup. */
+    box() {
+      tone(660, 660, 0.09, 'triangle', 0.3);
+      tone(880, 880, 0.09, 'triangle', 0.3, 0.08);
+      tone(1318, 1318, 0.09, 'triangle', 0.3, 0.16);
+      tone(1760, 1760, 0.16, 'triangle', 0.3, 0.24);
+    },
+    /** Using a held item: a pop, then a rising whoosh. */
+    useItem() {
+      tone(300, 900, 0.18, 'sine', 0.3);
+      noise(0.15, 0.2, 2500, 0.05);
+    },
+    /** A trap goes off behind the turkey: the farmer's slip-whistle. */
+    slip() {
+      tone(900, 180, 0.4, 'sine', 0.3);
+      noise(0.2, 0.25, 900, 0.05);
+    },
+    /** Jet Ayam ignition: a rising roar. */
+    jet() {
+      noise(0.4, 0.3, 1800);
+      tone(180, 720, 0.4, 'sawtooth', 0.2);
+    },
     feather() {
       tone(1046, 1046, 0.09, 'sine', 0.3);
       tone(1568, 1568, 0.09, 'sine', 0.3, 0.08);

@@ -17,8 +17,19 @@ forest at 1500 metres to escape.
 | ↓ (hold) | Slide low — slip over mud puddles, or hide in a haystack |
 | → (hold) | Sprint — gain ground on the farmer, faster hazards |
 | ← (hold) | Ease off — time the oven's flame jets and the falling knives |
+| E / X (or PAKAI button) | Use the held mystery-box item |
+| 1 / 2 / 3 or the buttons | Pick Easy / Medium / Hard on the title screen |
 | P | Pause · M: sound on/off |
 
+- **Difficulty:** Easy (farmer slower, fewer hazards, fewer knives), Medium (the
+  game as designed), Hard (farmer faster, denser hazards, more knives). The last
+  choice is remembered. Lives stay 3 in every mode.
+- **Mystery box:** every 150 score a gift box rolls onto the road. Pick it up to
+  hold one item (a new box replaces the held one): Oli Licin, Kulit Pisang and
+  Jebakan Lumpur drop traps behind the turkey that slow the farmer down; Sprint
+  Turbo runs 2x fast for 3 seconds; Perisai Jagung shields the turkey from
+  hazards for 3 seconds; Jet Ayam (rare) flies the turkey up, invincible, for
+  3 seconds. The turkey never fights back — every item is escape or shield.
 - **The farmer** chases from behind. Every stumble lets him close in; clean running,
   sprinting and hiding in haystacks open the gap again. If he catches you, dinner is
   served.

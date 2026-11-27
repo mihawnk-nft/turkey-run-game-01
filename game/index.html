@@ -26,16 +26,31 @@
   #btn-slide { left: 14px; bottom: 14px; width: 68px; height: 68px; }
   #btn-brake { left: 94px; bottom: 14px; width: 60px; height: 60px; }
   #btn-pause { right: 14px; top: 64px; width: 46px; height: 46px; font-size: 16px; }
+  #btn-use { right: 110px; bottom: 96px; width: 68px; height: 52px; border-color: rgba(255,217,77,.8); }
+  /* Difficulty picker: only on the title screen (body.choosing, set in main.js). */
+  #difficulty { display: none; position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; gap: 8px; }
+  body.choosing #difficulty { display: flex; }
+  #difficulty button {
+    border: 2px solid rgba(255,255,255,.55); border-radius: 12px; background: rgba(20,12,6,.55);
+    color: #fff; font: 700 15px/1 system-ui, sans-serif; padding: 12px 18px; cursor: pointer;
+  }
+  #difficulty button[aria-pressed="true"] { background: #e8a33c; border-color: #ffd94d; color: #241610; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Gobble Dash: a turkey escapes the farmer. Jump with Space, slide with Down, sprint with Right, hide in haystacks."></canvas>
+<canvas id="game" aria-label="Gobble Dash: a turkey escapes the farmer. Jump with Space, slide with Down, sprint with Right, hide in haystacks, use a held item with E."></canvas>
 <p id="status" role="status" aria-live="polite"></p>
+<div id="difficulty" role="group" aria-label="Difficulty">
+  <button type="button" id="diff-easy" aria-pressed="false">Easy</button>
+  <button type="button" id="diff-medium" aria-pressed="true">Medium</button>
+  <button type="button" id="diff-hard" aria-pressed="false">Hard</button>
+</div>
 <div id="touch" aria-hidden="true">
   <button type="button" id="btn-brake" aria-label="Ease off">&#9664; REM</button>
   <button type="button" id="btn-slide" aria-label="Slide or hide">SLIDE</button>
   <button type="button" id="btn-sprint" aria-label="Sprint">SPRINT &#9654;</button>
   <button type="button" id="btn-jump" aria-label="Jump">JUMP &#9650;</button>
+  <button type="button" id="btn-use" aria-label="Use held item">PAKAI</button>
   <button type="button" id="btn-pause" aria-label="Pause">&#10074;&#10074;</button>
 </div>
 <script type="module" src="./src/main.js"></script>

@@ -40,6 +40,35 @@ export const FARMER = {
 
 export const LIVES = 3;
 
+/** Difficulty modes. Medium is the game exactly as it shipped: every multiplier 1.
+ * Easy: the farmer falls behind faster (gap recovers 1.25x), stumbles cost less
+ * (0.8x), hazards come 1.25x less often and knives 1.4x less often. Hard: the
+ * farmer closes in (gap recovers 0.8x), stumbles cost more (1.25x), hazards 1.25x
+ * denser and knives 1.43x more often. Lives stay 3 in every mode. */
+export const DIFFICULTY = {
+  easy: { label: 'Easy', gapRecover: 1.25, hitLoss: 0.8, spawnInterval: 1.25, knifeEvery: 1.4 },
+  medium: { label: 'Medium', gapRecover: 1, hitLoss: 1, spawnInterval: 1, knifeEvery: 1 },
+  hard: { label: 'Hard', gapRecover: 0.8, hitLoss: 1.25, spawnInterval: 0.8, knifeEvery: 0.7 },
+};
+export const DIFFICULTY_KEY = 'gobble-dash.difficulty';
+export const DEFAULT_DIFFICULTY = 'medium';
+
+/** A mystery box spawns on the road at every multiple of this score. */
+export const BOX_EVERY_SCORE = 150;
+
+/** The six gacha items. Weights add up to 100: common 60, rare 30, epic 10.
+ * No item attacks the farmer: traps are dropped behind the turkey and only slow
+ * him when he runs into them; the rest speed the turkey up or shield it. */
+export const ITEMS = {
+  oil: { name: 'Oli Licin', kind: 'trap', rarity: 'common', weight: 20, gapBoost: 70, slowSeconds: 2 },
+  banana: { name: 'Kulit Pisang', kind: 'trap', rarity: 'common', weight: 20, gapBoost: 60, slowSeconds: 1.5 },
+  turbo: { name: 'Sprint Turbo', kind: 'boost', rarity: 'common', weight: 20, seconds: 3, speed: 2 },
+  mud: { name: 'Jebakan Lumpur', kind: 'trap', rarity: 'rare', weight: 15, gapBoost: 90, slowSeconds: 3 },
+  shield: { name: 'Perisai Jagung', kind: 'shield', rarity: 'rare', weight: 15, seconds: 3 },
+  jet: { name: 'Jet Ayam', kind: 'jet', rarity: 'epic', weight: 10, seconds: 3 },
+};
+export const ITEM_ORDER = ['oil', 'banana', 'turbo', 'mud', 'shield', 'jet'];
+
 export const RUN = {
   baseSpeed: 430,
   sprintSpeed: 580,
@@ -86,6 +115,7 @@ export const PICKUP = {
   corn: { size: 30, points: 10 },
   pie: { size: 34, points: 25 },
   feather: { size: 30, points: 50 },
+  box: { size: 38, points: 0 },
 };
 
 /** Hiding in a haystack: how long the turkey stays hidden and how long before it can hide again. */

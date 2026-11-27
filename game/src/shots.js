@@ -222,6 +222,37 @@ export function stageShot(name, world) {
     world.state.farmerGap = 120;
     return { screen: SCREEN_PLAY, best: world.state.score };
   }
+  if (name === 'jet') {
+    // Same staging as 'play' — deep in the kitchen, mid-escape — then the
+    // turkey fires the Jet Ayam and the frame catches it mid-flight: flame cone
+    // under it, flame-trail particles behind, JET timer in the HUD.
+    world.state.distancePx = 1000 * 40;
+    world.state.distanceM = 1000;
+    world.state.stageIndex = 2;
+    world.state.farmerGap = 150;
+    world.state.spawnTimer = 0.4;
+    world.state.nextBoxScore = (Math.floor(1000 / 150) + 1) * 150;
+    runSteps(world, PLAY_SECONDS, LOOKAHEAD_PLAY);
+    if (world.state.player.hidden) {
+      world.state.player.hidden = false;
+      world.state.player.hiddenTimer = 0;
+      runSteps(world, 1, LOOKAHEAD_PLAY);
+    }
+    world.state.player.invulnerable = 0;
+    // Fire the Jet Ayam through the real use path, then fly until the jet is
+    // mid-burn and the turkey is on a visible blink phase: the renderer hides
+    // the turkey on the even tenths of invulnerable, so the frame must land on
+    // an odd one or the turkey would be missing from its own shot.
+    world.state.heldItem = 'jet';
+    world.step(STEP, { jump: false, slide: false, move: 0, hide: false, use: true }, false);
+    for (let i = 0; i < 120 && !world.state.over; i += 1) {
+      if (world.state.jetTimer <= 2.4 && Math.floor(world.state.player.invulnerable * 10) % 2 === 1) break;
+      world.step(STEP, autopilot(world.state, LOOKAHEAD_PLAY), false);
+    }
+    // Bring the farmer into frame at the turkey's heels for the shot.
+    world.state.farmerGap = 120;
+    return { screen: SCREEN_PLAY, best: world.state.score };
+  }
   for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, null, true);
   return { screen: SCREEN_TITLE, best: 0 };
 }
